@@ -1,7 +1,7 @@
 [project]
 name = "supportiq"
 version = "0.1.0"
-description = "Add your description here"
+description = "Retrieval-augmented support assistant for the LearnHub knowledge base, with an evaluation harness"
 readme = "README.md"
 authors = [
     { name = "abarman152", email = "abirbarman152@gmail.com" }
@@ -27,8 +27,13 @@ dependencies = [
 ]
 
 [project.scripts]
-supportiq = "supportiq:main"
+supportiq = "supportiq.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.12.13,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

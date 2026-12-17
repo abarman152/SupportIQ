@@ -26,6 +26,8 @@
 
 ## Each new run
 
-1. Edit `chunk_size` / `chunk_overlap` in `ingest.py` and `RETRIEVAL_K` in `answer.py`.
-2. Run `ingest.py` and check that the printed vector count changed.
-3. Restart `evaluator.py`, then add a row to the table.
+1. Set `CHUNK_SIZE` / `CHUNK_OVERLAP` / `RETRIEVAL_K` in `src/supportiq/config.py`, or override them for one run with `SUPPORTIQ_CHUNK_SIZE`, `SUPPORTIQ_CHUNK_OVERLAP` and `SUPPORTIQ_RETRIEVAL_K`.
+2. Run `uv run supportiq ingest` if chunking changed, and check the vector count it prints.
+3. Run `uv run supportiq eval --retrieval` (and `--answers`), or restart the dashboard. Each run is saved to `results/runs/` with its settings and `index_matches_settings`. Copy the numbers into the table above.
+
+See [docs/evaluation.md](../docs/evaluation.md) for what each metric means.

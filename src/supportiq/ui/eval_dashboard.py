@@ -1,11 +1,9 @@
+"""Gradio dashboard that runs the evaluation suites and charts the results."""
+
 import gradio as gr
 import pandas as pd
-from collections import defaultdict
-from dotenv import load_dotenv
 
-from evaluation.eval import evaluate_all_retrieval, evaluate_all_answers
-
-load_dotenv(override=True)
+from supportiq.evaluation.runner import run_answer_suite, run_retrieval_suite
 
 # Color coding thresholds - Retrieval
 MRR_GREEN = 0.9
@@ -76,97 +74,54 @@ def format_metric_html(
     """
 
 
+COMPLETE_BANNER = """
+        <div style="margin-top: 20px; padding: 10px; background-color: #d4edda; border-radius: 5px; text-align: center; border: 1px solid #c3e6cb;">
+            <span style="font-size: 14px; color: #155724; font-weight: bold;">✓ Evaluation Complete: {count} tests</span>
+        </div>
+        <div style="margin-top: 8px; font-size: 13px; color: #666; text-align: center;">Saved to {saved_to}</div>"""
+
+
 def run_retrieval_evaluation(progress=gr.Progress()):
-    """Run retrieval evaluation and yield updates."""
-    total_mrr = 0.0
-    total_ndcg = 0.0
-    total_coverage = 0.0
-    category_mrr = defaultdict(list)
-    count = 0
-
-    for test, result, prog_value in evaluate_all_retrieval():
-        count += 1
-        total_mrr += result.mrr
-        total_ndcg += result.ndcg
-        total_coverage += result.keyword_coverage
-
-        category_mrr[test.category].append(result.mrr)
-
-        # Update progress bar only
-        progress(prog_value, desc=f"Evaluating test {count}...")
-
-    # Calculate final averages
-    avg_mrr = total_mrr / count
-    avg_ndcg = total_ndcg / count
-    avg_coverage = total_coverage / count
+    """Run retrieval evaluation and return the summary HTML and per-category chart data."""
+    run = run_retrieval_suite(lambda value, count: progress(value, desc=f"Evaluating test {count}..."))
+    avg = run["averages"]
 
     # Create final summary metrics HTML
     final_html = f"""
     <div style="padding: 0;">
-        {format_metric_html("Mean Reciprocal Rank (MRR)", avg_mrr, "mrr")}
-        {format_metric_html("Normalized DCG (nDCG)", avg_ndcg, "ndcg")}
-        {format_metric_html("Keyword Coverage", avg_coverage, "coverage", is_percentage=True)}
-        <div style="margin-top: 20px; padding: 10px; background-color: #d4edda; border-radius: 5px; text-align: center; border: 1px solid #c3e6cb;">
-            <span style="font-size: 14px; color: #155724; font-weight: bold;">✓ Evaluation Complete: {count} tests</span>
-        </div>
+        {format_metric_html("Mean Reciprocal Rank (MRR)", avg["mrr"], "mrr")}
+        {format_metric_html("Normalized DCG (nDCG)", avg["ndcg"], "ndcg")}
+        {format_metric_html("Keyword Coverage", avg["keyword_coverage"], "coverage", is_percentage=True)}
+        {COMPLETE_BANNER.format(count=run["tests"], saved_to=run["saved_to"])}
     </div>
     """
 
     # Create final bar chart data
-    category_data = []
-    for category, mrr_scores in category_mrr.items():
-        avg_cat_mrr = sum(mrr_scores) / len(mrr_scores)
-        category_data.append({"Category": category, "Average MRR": avg_cat_mrr})
-
-    df = pd.DataFrame(category_data)
-
+    df = pd.DataFrame(
+        [{"Category": cat, "Average MRR": value} for cat, value in run["by_category"]["mrr"].items()]
+    )
     return final_html, df
 
 
 def run_answer_evaluation(progress=gr.Progress()):
-    """Run answer evaluation and yield updates (async)."""
-    total_accuracy = 0.0
-    total_completeness = 0.0
-    total_relevance = 0.0
-    category_accuracy = defaultdict(list)
-    count = 0
-
-    for test, result, prog_value in evaluate_all_answers():
-        count += 1
-        total_accuracy += result.accuracy
-        total_completeness += result.completeness
-        total_relevance += result.relevance
-
-        category_accuracy[test.category].append(result.accuracy)
-
-        # Update progress bar only
-        progress(prog_value, desc=f"Evaluating test {count}...")
-
-    # Calculate final averages
-    avg_accuracy = total_accuracy / count
-    avg_completeness = total_completeness / count
-    avg_relevance = total_relevance / count
+    """Run answer evaluation and return the summary HTML and per-category chart data."""
+    run = run_answer_suite(lambda value, count: progress(value, desc=f"Evaluating test {count}..."))
+    avg = run["averages"]
 
     # Create final summary metrics HTML
     final_html = f"""
     <div style="padding: 0;">
-        {format_metric_html("Accuracy", avg_accuracy, "accuracy", score_format=True)}
-        {format_metric_html("Completeness", avg_completeness, "completeness", score_format=True)}
-        {format_metric_html("Relevance", avg_relevance, "relevance", score_format=True)}
-        <div style="margin-top: 20px; padding: 10px; background-color: #d4edda; border-radius: 5px; text-align: center; border: 1px solid #c3e6cb;">
-            <span style="font-size: 14px; color: #155724; font-weight: bold;">✓ Evaluation Complete: {count} tests</span>
-        </div>
+        {format_metric_html("Accuracy", avg["accuracy"], "accuracy", score_format=True)}
+        {format_metric_html("Completeness", avg["completeness"], "completeness", score_format=True)}
+        {format_metric_html("Relevance", avg["relevance"], "relevance", score_format=True)}
+        {COMPLETE_BANNER.format(count=run["tests"], saved_to=run["saved_to"])}
     </div>
     """
 
     # Create final bar chart data
-    category_data = []
-    for category, accuracy_scores in category_accuracy.items():
-        avg_cat_accuracy = sum(accuracy_scores) / len(accuracy_scores)
-        category_data.append({"Category": category, "Average Accuracy": avg_cat_accuracy})
-
-    df = pd.DataFrame(category_data)
-
+    df = pd.DataFrame(
+        [{"Category": cat, "Average Accuracy": value} for cat, value in run["by_category"]["accuracy"].items()]
+    )
     return final_html, df
 
 

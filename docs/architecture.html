@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SupportIQ architecture</title>
-<meta name="claude:search" content="An architecture map of a retrieval-augmented question-answering project: how documents are chunked, embedded and stored in a Chroma vector store, how a chat question is answered from it, and how a test set scores retrieval and answers. Hand-drawn pipeline and module-import diagrams on a cobalt and white engineering-datasheet layout, with metric bars, a list of known pitfalls and commands for generating code graphs automatically.">
+<meta name="claude:search" content="An architecture map of a retrieval-augmented question-answering project: how documents are chunked, embedded and stored in a Chroma vector store, how a chat question is answered from it, and how a test set scores retrieval and answers. Hand-drawn pipeline and layered package diagrams on a cobalt and white engineering-datasheet layout, with metric bars across evaluation runs, what a restructure fixed, and commands for generating code graphs automatically.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -80,6 +80,14 @@ li.lo .sev{color:var(--mute)}
 .pick p{margin:0;max-width:none}
 .pick code{color:#fff}
 footer{color:var(--mute);font-size:14px}
+.bar i.amb{background:#d98a00}
+.bar i.cob{background:var(--cob)}
+.fix{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;margin-top:22px}
+.fix div{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:6px;padding:14px 16px}
+.fix div.open{border-left-color:#d98a00}
+.fix b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin-bottom:4px}
+.fix p{margin:0;font-size:15px}
+.runs .row{grid-template-columns:7.5em minmax(0,1fr) 4.5em}
 </style>
 </head>
 <body>
@@ -88,19 +96,18 @@ footer{color:var(--mute);font-size:14px}
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
     <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk c" d="M0 0L10 5L0 10z"/></marker>
-    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk w" d="M0 0L10 5L0 10z"/></marker>
   </defs>
 </svg>
 
 <header class="band strip">
   <div class="wrap">
-    <h1>One Chroma store ties indexing, chat and evaluation together</h1>
-    <p>The SupportIQ RAG pipeline from Markdown files to scored answers, drawn from the code in <code style="color:#fff">notebooks/</code>.</p>
+    <h1>One config, one Chroma store, three pipelines</h1>
+    <p>How SupportIQ turns 200 LearnHub support documents into scored answers, drawn from the <code style="color:#fff">src/supportiq</code> package.</p>
     <nav class="scroll" aria-label="Sections">
       <a href="#pipeline">End-to-end pipeline</a>
-      <a href="#modules">Module imports</a>
+      <a href="#layers">Package layers</a>
       <a href="#scores">Evaluation scores</a>
-      <a href="#pitfalls">Pitfalls found</a>
+      <a href="#changes">What changed</a>
       <a href="#tools">Generate graphs yourself</a>
     </nav>
   </div>
@@ -109,32 +116,32 @@ footer{color:var(--mute);font-size:14px}
 <section class="band" id="pipeline">
   <div class="wrap">
     <h2>End-to-end pipeline</h2>
-    <p>Three flows share one vector store. Indexing writes it, the chat app reads it, and the evaluator replays the chat path against 326 test questions.</p>
+    <p>Indexing writes the vector store, the chat app reads it, and the evaluator replays the chat path against 326 test questions. All three take their settings from <code>config.py</code>.</p>
     <div class="scroll">
     <figure>
-      <svg viewBox="0 0 1200 530" role="img" aria-label="Indexing loads 200 Markdown files, splits them into 500-character chunks, embeds them with OpenAI text-embedding-3-large and stores 2,321 vectors in Chroma. The chat app combines the question with history, retrieves the top 5 chunks from Chroma, builds a prompt and answers with gpt-5.4-nano. The evaluator runs 326 test questions through the same retrieval and answer functions, has an LLM judge score the answers, and shows the results in a Gradio dashboard.">
+      <svg viewBox="0 0 1200 530" role="img" aria-label="Indexing loads 200 Markdown files, splits them into 2500-character chunks with 200 overlap, embeds them with OpenAI text-embedding-3-large and stores 409 vectors in Chroma at storage/vector_db with a manifest. The chat app combines the question with earlier user turns, retrieves the top 25 chunks, builds a prompt and answers with gpt-5.4-nano. The evaluator runs 326 test questions through the same retrieval and answer functions, has an LLM judge score the answers, and saves each run to results/runs.">
         <rect class="ln" x="4" y="14" width="1192" height="140" rx="10"/>
-        <text class="lt" x="22" y="38">Indexing · implementation/ingest.py · run after every chunking change</text>
+        <text class="lt" x="22" y="38">Indexing · supportiq ingest · ingest/loader → chunker → indexer</text>
         <g class="b" transform="translate(20,56)"><rect width="170" height="76" rx="6"/><text x="85" y="32">data/learnhub</text><text class="s" x="85" y="54">200 .md · 16 folders</text></g>
         <g class="b" transform="translate(230,56)"><rect width="170" height="76" rx="6"/><text x="85" y="32">fetch_documents</text><text class="s" x="85" y="54">tags each doc_type</text></g>
-        <g class="b" transform="translate(440,56)"><rect width="170" height="76" rx="6"/><text x="85" y="32">create_chunks</text><text class="s" x="85" y="54">500 chars · 200 overlap</text></g>
-        <g class="b" transform="translate(650,56)"><rect width="190" height="76" rx="6"/><text x="95" y="32">OpenAIEmbeddings</text><text class="s" x="95" y="54">text-embedding-3-large</text></g>
-        <g class="b k" transform="translate(880,56)"><rect width="300" height="76" rx="6"/><text x="150" y="32">Chroma · notebooks/vector_db</text><text class="s" x="150" y="54">2,321 vectors × 3,072 dims</text></g>
+        <g class="b" transform="translate(440,56)"><rect width="170" height="76" rx="6"/><text x="85" y="32">create_chunks</text><text class="s" x="85" y="54">2500 chars · 200 overlap</text></g>
+        <g class="b" transform="translate(650,56)"><rect width="190" height="76" rx="6"/><text x="95" y="32">get_embeddings</text><text class="s" x="95" y="54">text-embedding-3-large</text></g>
+        <g class="b k" transform="translate(880,56)"><rect width="300" height="76" rx="6"/><text x="150" y="32">Chroma · storage/vector_db</text><text class="s" x="150" y="54">409 vectors × 3,072 · manifest</text></g>
         <path class="e" d="M190 94H228" marker-end="url(#a)"/>
         <path class="e" d="M400 94H438" marker-end="url(#a)"/>
         <path class="e" d="M610 94H648" marker-end="url(#a)"/>
         <path class="e c" d="M840 94H878" marker-end="url(#ac)"/>
 
         <path class="e c" d="M525 232V176H1030V134" marker-end="url(#ac)"/>
-        <text class="el c" x="560" y="170">question embedded → similarity search → top 5 chunks</text>
+        <text class="el c" x="560" y="170">question embedded → similarity search → top 25 chunks</text>
 
         <rect class="ln" x="4" y="190" width="1192" height="140" rx="10"/>
-        <text class="lt" x="22" y="214">Answering · app.py → implementation/answer.py</text>
-        <g class="b" transform="translate(20,234)"><rect width="170" height="76" rx="6"/><text x="85" y="32">app.py</text><text class="s" x="85" y="54">Gradio chat + sources</text></g>
+        <text class="lt" x="22" y="214">Answering · supportiq chat · ui/chat_app → rag/answer</text>
+        <g class="b" transform="translate(20,234)"><rect width="170" height="76" rx="6"/><text x="85" y="32">chat_app</text><text class="s" x="85" y="54">Gradio chat + sources</text></g>
         <g class="b" transform="translate(230,234)"><rect width="170" height="76" rx="6"/><text x="85" y="32">combined_question</text><text class="s" x="85" y="54">past user turns + new</text></g>
-        <g class="b" transform="translate(440,234)"><rect width="170" height="76" rx="6"/><text x="85" y="32">fetch_context</text><text class="s" x="85" y="54">retriever, k = 5</text></g>
-        <g class="b" transform="translate(650,234)"><rect width="190" height="76" rx="6"/><text x="95" y="32">SYSTEM_PROMPT</text><text class="s" x="95" y="54">5 chunks as context</text></g>
-        <g class="b" transform="translate(880,234)"><rect width="300" height="76" rx="6"/><text x="150" y="32">ChatOpenAI · gpt-5.4-nano</text><text class="s" x="150" y="54">temperature 0 · answer + docs</text></g>
+        <g class="b" transform="translate(440,234)"><rect width="170" height="76" rx="6"/><text x="85" y="32">fetch_context</text><text class="s" x="85" y="54">retriever, k = 25</text></g>
+        <g class="b" transform="translate(650,234)"><rect width="190" height="76" rx="6"/><text x="95" y="32">SYSTEM_PROMPT</text><text class="s" x="95" y="54">25 chunks as context</text></g>
+        <g class="b" transform="translate(880,234)"><rect width="300" height="76" rx="6"/><text x="150" y="32">ChatOpenAI · gpt-5.4-nano</text><text class="s" x="150" y="54">returns answer + docs</text></g>
         <path class="e" d="M190 272H228" marker-end="url(#a)"/>
         <path class="e" d="M400 272H438" marker-end="url(#a)"/>
         <path class="e" d="M610 272H648" marker-end="url(#a)"/>
@@ -144,63 +151,72 @@ footer{color:var(--mute);font-size:14px}
         <text class="el" x="537" y="362">calls fetch_context and answer_question</text>
 
         <rect class="ln" x="4" y="370" width="1192" height="150" rx="10"/>
-        <text class="lt" x="22" y="394">Evaluation · evaluator.py → evaluation/eval.py</text>
-        <g class="b" transform="translate(20,414)"><rect width="170" height="86" rx="6"/><text x="85" y="36">tests.jsonl</text><text class="s" x="85" y="60">326 Q · 18 categories</text></g>
-        <g class="b" transform="translate(230,414)"><rect width="380" height="86" rx="6"/><text x="190" y="28">eval.py</text><text class="s" x="190" y="52">retrieval: MRR · nDCG · keyword coverage</text><text class="s" x="190" y="72">answers: generate, then send to judge</text></g>
-        <g class="b" transform="translate(650,414)"><rect width="190" height="86" rx="6"/><text x="95" y="36">LLM judge</text><text class="s" x="95" y="60">gpt-5.4-nano · litellm</text></g>
-        <g class="b" transform="translate(880,414)"><rect width="300" height="86" rx="6"/><text x="150" y="36">evaluator.py dashboard</text><text class="s" x="150" y="60">score cards + bars per category</text></g>
+        <text class="lt" x="22" y="394">Evaluation · supportiq eval / dashboard · evaluation/runner</text>
+        <g class="b" transform="translate(20,414)"><rect width="170" height="86" rx="6"/><text x="85" y="36">rag_test_v2.jsonl</text><text class="s" x="85" y="60">326 Q · 18 categories</text></g>
+        <g class="b" transform="translate(230,414)"><rect width="380" height="86" rx="6"/><text x="190" y="28">runner + metrics</text><text class="s" x="190" y="52">retrieval: MRR · nDCG@10 · keyword coverage</text><text class="s" x="190" y="72">answers: generate, then send to judge</text></g>
+        <g class="b" transform="translate(650,414)"><rect width="190" height="86" rx="6"/><text x="95" y="36">judge</text><text class="s" x="95" y="60">gpt-5.4-nano · litellm</text></g>
+        <g class="b" transform="translate(880,414)"><rect width="300" height="86" rx="6"/><text x="150" y="36">results/runs/*.json</text><text class="s" x="150" y="60">settings + index + scores per run</text></g>
         <path class="e" d="M190 457H228" marker-end="url(#a)"/>
         <path class="e" d="M610 457H648" marker-end="url(#a)"/>
         <path class="e" d="M840 457H878" marker-end="url(#a)"/>
       </svg>
-      <figcaption>Cobalt marks the vector store and the path that reads it. The dashed arrow shows that evaluation runs the live answering code, so any change to <code>ingest.py</code> or <code>answer.py</code> shows up in the next evaluator run.</figcaption>
+      <figcaption>Cobalt marks the vector store and the path that reads it. The dashed arrow shows that evaluation runs the live answering code, so every change shows up in the next run, and the run file records which settings produced it.</figcaption>
     </figure>
     </div>
   </div>
 </section>
 
-<section class="band zone" id="modules">
+<section class="band zone" id="layers">
   <div class="wrap">
-    <h2>Which file imports which</h2>
-    <p>The left column is everything you run. Two notebooks still embed with a different model and touch the same store, which is drawn in red.</p>
+    <h2>Package layers</h2>
+    <p>Each layer only uses the layers below it. Commands sit at the top and the config every module reads sits at the bottom, so nothing can disagree about paths or models.</p>
     <div class="scroll">
     <figure>
-      <svg viewBox="0 0 1200 500" role="img" aria-label="app.py imports answer.py. evaluator.py imports evaluation/eval.py, which imports evaluation/test.py and answer.py. 3_test.ipynb imports both evaluation modules. test.py reads tests.jsonl. answer.py reads notebooks/vector_db and calls the OpenAI API. ingest.py reads data/learnhub and rebuilds notebooks/vector_db. Notebooks 1 and 2 also use notebooks/vector_db but with the MiniLM model, which does not match.">
-        <text class="lt" x="20" y="18">You run these</text>
-        <text class="lt" x="330" y="18">Evaluation package</text>
-        <text class="lt" x="640" y="18">Implementation</text>
-        <text class="lt" x="950" y="18">Stores and services</text>
+      <svg viewBox="0 0 1200 545" role="img" aria-label="Five layers. Entry points: supportiq ingest, chat, dashboard and eval. Interfaces: chat_app and eval_dashboard. Pipelines: ingest, rag and evaluation, where evaluation calls rag. Stores and services: data/learnhub read by ingest, storage/vector_db written by ingest and read by rag, results/runs saved by evaluation, and the OpenAI API. Foundation: config.py and the shared embeddings module.">
+        <rect class="ln" x="4" y="14" width="1192" height="80" rx="10"/>
+        <text class="lt" x="22" y="48">Entry points</text><text class="el" x="22" y="68">cli.py</text>
+        <g class="b" transform="translate(200,32)"><rect width="270" height="46" rx="6"/><text x="135" y="29">supportiq ingest</text></g>
+        <g class="b" transform="translate(490,32)"><rect width="250" height="46" rx="6"/><text x="125" y="29">supportiq chat</text></g>
+        <g class="b" transform="translate(800,32)"><rect width="190" height="46" rx="6"/><text x="95" y="29">supportiq dashboard</text></g>
+        <g class="b" transform="translate(1010,32)"><rect width="170" height="46" rx="6"/><text x="85" y="29">supportiq eval</text></g>
 
-        <g class="b" transform="translate(20,30)"><rect width="230" height="54" rx="6"/><text x="115" y="24">app.py</text><text class="s" x="115" y="43">chat UI</text></g>
-        <g class="b" transform="translate(20,110)"><rect width="230" height="54" rx="6"/><text x="115" y="24">evaluator.py</text><text class="s" x="115" y="43">evaluation dashboard</text></g>
-        <g class="b" transform="translate(20,190)"><rect width="230" height="54" rx="6"/><text x="115" y="24">3_test.ipynb</text><text class="s" x="115" y="43">tries single tests</text></g>
-        <g class="b" transform="translate(20,270)"><rect width="230" height="54" rx="6"/><text x="115" y="24">implementation/ingest.py</text><text class="s" x="115" y="43">python ingest.py</text></g>
-        <g class="b w" transform="translate(20,420)"><rect width="230" height="54" rx="6"/><text x="115" y="24">1_chunking, 2_retriver_llm</text><text class="s" x="115" y="43">notebooks · MiniLM</text></g>
+        <rect class="ln" x="4" y="108" width="1192" height="80" rx="10"/>
+        <text class="lt" x="22" y="142">Interfaces</text><text class="el" x="22" y="162">ui/ · Gradio</text>
+        <g class="b" transform="translate(490,126)"><rect width="250" height="46" rx="6"/><text x="125" y="29">chat_app</text></g>
+        <g class="b" transform="translate(800,126)"><rect width="190" height="46" rx="6"/><text x="95" y="29">eval_dashboard</text></g>
 
-        <g class="b" transform="translate(330,110)"><rect width="230" height="54" rx="6"/><text x="115" y="24">evaluation/eval.py</text><text class="s" x="115" y="43">metrics + LLM judge</text></g>
-        <g class="b" transform="translate(330,190)"><rect width="230" height="54" rx="6"/><text x="115" y="24">evaluation/test.py</text><text class="s" x="115" y="43">TestQuestion model</text></g>
-        <g class="b" transform="translate(330,350)"><rect width="230" height="54" rx="6"/><text x="115" y="24">data/learnhub</text><text class="s" x="115" y="43">source Markdown</text></g>
+        <rect class="ln" x="4" y="202" width="1192" height="120" rx="10"/>
+        <text class="lt" x="22" y="246">Pipelines</text><text class="el" x="22" y="266">no UI code</text>
+        <g class="b" transform="translate(200,222)"><rect width="270" height="80" rx="6"/><text x="135" y="26">ingest/</text><text class="s" x="135" y="48">loader → chunker → indexer</text><text class="s" x="135" y="68">2500 / 200 chunks</text></g>
+        <g class="b" transform="translate(490,222)"><rect width="250" height="80" rx="6"/><text x="125" y="26">rag/</text><text class="s" x="125" y="48">retriever → prompts → answer</text><text class="s" x="125" y="68">k = 25 · gpt-5.4-nano</text></g>
+        <g class="b" transform="translate(800,222)"><rect width="380" height="80" rx="6"/><text x="190" y="26">evaluation/</text><text class="s" x="190" y="48">dataset · metrics · judge · runner</text><text class="s" x="190" y="68">MRR · nDCG@10 · coverage · 1–5 judge</text></g>
 
-        <g class="b" transform="translate(640,30)"><rect width="230" height="54" rx="6"/><text x="115" y="24">implementation/answer.py</text><text class="s" x="115" y="43">retrieve + generate</text></g>
-        <g class="b" transform="translate(640,190)"><rect width="230" height="54" rx="6"/><text x="115" y="24">evaluation/tests.jsonl</text><text class="s" x="115" y="43">copy of rag_test_v2</text></g>
+        <rect class="ln" x="4" y="336" width="1192" height="100" rx="10"/>
+        <text class="lt" x="22" y="372">Stores and</text><text class="lt" x="22" y="392">services</text>
+        <g class="b" transform="translate(200,354)"><rect width="210" height="64" rx="6"/><text x="105" y="28">data/learnhub</text><text class="s" x="105" y="49">200 docs · 16 folders</text></g>
+        <g class="b k" transform="translate(490,354)"><rect width="250" height="64" rx="6"/><text x="125" y="28">storage/vector_db</text><text class="s" x="125" y="49">409 × 3,072 · manifest</text></g>
+        <g class="b" transform="translate(800,354)"><rect width="190" height="64" rx="6"/><text x="95" y="28">results/runs</text><text class="s" x="95" y="49">one JSON per run</text></g>
+        <g class="b" transform="translate(1010,354)"><rect width="170" height="64" rx="6"/><text x="85" y="28">OpenAI API</text><text class="s" x="85" y="49">embeddings + chat</text></g>
 
-        <g class="b" transform="translate(950,30)"><rect width="230" height="54" rx="6"/><text x="115" y="24">OpenAI API</text><text class="s" x="115" y="43">embeddings + chat</text></g>
-        <g class="b k" transform="translate(950,270)"><rect width="230" height="54" rx="6"/><text x="115" y="24">notebooks/vector_db</text><text class="s" x="115" y="43">Chroma · 3,072 dims</text></g>
+        <rect class="ln" x="4" y="450" width="1192" height="84" rx="10"/>
+        <text class="lt" x="22" y="486">Foundation</text><text class="el" x="22" y="506">read by every module</text>
+        <g class="b k" transform="translate(200,468)"><rect width="540" height="48" rx="6"/><text x="270" y="22">config.py</text><text class="s" x="270" y="40">the only place for paths, models, chunk 2500 / 200 and K 25</text></g>
+        <g class="b" transform="translate(800,468)"><rect width="380" height="48" rx="6"/><text x="190" y="22">embeddings.py</text><text class="s" x="190" y="40">text-embedding-3-large, shared by ingest and rag</text></g>
 
-        <path class="e" d="M250 57H638" marker-end="url(#a)"/><text class="el" x="268" y="50">answer_question</text>
-        <path class="e" d="M870 57H948" marker-end="url(#a)"/>
-        <path class="e" d="M250 132H328" marker-end="url(#a)"/>
-        <path class="e" d="M250 210H290V152H328" marker-end="url(#a)"/>
-        <path class="e" d="M250 226H328" marker-end="url(#a)"/>
-        <path class="e" d="M445 164V188" marker-end="url(#a)"/><text class="el" x="453" y="181">load_tests</text>
-        <path class="e" d="M560 137H700V86" marker-end="url(#a)"/><text class="el" x="576" y="155">fetch_context, answer_question</text>
-        <path class="e" d="M560 217H638" marker-end="url(#a)"/><text class="el" x="572" y="210">reads</text>
-        <path class="e c" d="M840 86V285H948" marker-end="url(#ac)"/><text class="el c" x="850" y="278">reads</text>
-        <path class="e c" d="M250 307H948" marker-end="url(#ac)"/><text class="el c" x="640" y="300">deletes and rebuilds</text>
-        <path class="e" d="M135 324V377H328" marker-end="url(#a)"/><text class="el" x="148" y="370">reads</text>
-        <path class="e w" d="M250 447H1065V326" marker-end="url(#aw)"/><text class="el w" x="580" y="440">notebook 1 overwrites it with 384-dim vectors · notebook 2 can't read it</text>
+        <path class="e" d="M335 78V220" marker-end="url(#a)"/>
+        <path class="e" d="M615 78V124" marker-end="url(#a)"/>
+        <path class="e" d="M615 172V220" marker-end="url(#a)"/>
+        <path class="e" d="M895 78V124" marker-end="url(#a)"/>
+        <path class="e" d="M895 172V220" marker-end="url(#a)"/>
+        <path class="e" d="M1095 78V220" marker-end="url(#a)"/>
+        <path class="e" d="M800 262H742" marker-end="url(#a)"/><text class="el" x="749" y="254">calls</text>
+        <path class="e" d="M305 352V304" marker-end="url(#a)"/><text class="el" x="313" y="334">reads</text>
+        <path class="e c" d="M440 302V386H488" marker-end="url(#ac)"/><text class="el c" x="448" y="334">writes</text>
+        <path class="e c" d="M615 302V352" marker-end="url(#ac)"/><text class="el c" x="623" y="334">reads</text>
+        <path class="e" d="M895 302V352" marker-end="url(#a)"/><text class="el" x="903" y="334">saves</text>
+        <path class="e" d="M1095 302V352" marker-end="url(#a)"/><text class="el" x="1103" y="334">judge</text>
       </svg>
-      <figcaption>Arrows point from the importer to what it uses. <code>src/supportiq</code> is an empty package stub and the three <code>scripts/validate_*.py</code> files only check the data, so neither is drawn.</figcaption>
+      <figcaption>Arrows point from the user of something to the thing it uses. Notebooks 01 and 02 keep their own MiniLM settings and a scratch index in <code>notebooks/vector_db</code>, outside these layers. Notebook 03 imports the package like any other caller.</figcaption>
     </figure>
     </div>
   </div>
@@ -208,107 +224,106 @@ footer{color:var(--mute);font-size:14px}
 
 <section class="band" id="scores">
   <div class="wrap">
-    <h2>Last evaluation run, against the targets in evaluator.py</h2>
-    <p>Every score is below its amber line. These numbers come from your screenshot of the run on the old MiniLM index, so re-run <code>ingest.py</code> and the evaluator to get a fair baseline for the OpenAI index.</p>
+    <h2>Run 9 is the best so far: answers reach amber, ranking doesn't</h2>
+    <p>Chunk 2500 / 200 with K = 25, on all 326 questions. Accuracy, relevance and coverage pass the amber line. MRR, nDCG and completeness are still short of it.</p>
     <div class="grid">
       <div class="panel">
         <h3>Retrieval</h3>
         <p class="note">Grey line: amber target. Green line: green target.</p>
-        <div class="row"><span>MRR</span><div class="bar"><i style="width:54.1%"></i><u style="left:75%"></u><s style="left:90%"></s></div><b>0.541</b></div>
-        <div class="row"><span>nDCG</span><div class="bar"><i style="width:58.19%"></i><u style="left:75%"></u><s style="left:90%"></s></div><b>0.582</b></div>
-        <div class="row"><span>Keyword coverage</span><div class="bar"><i style="width:77.7%"></i><u style="left:75%"></u><s style="left:90%"></s></div><b>77.7%</b></div>
-        <p class="note">MRR: 1 ÷ rank of the first chunk holding each keyword, averaged. Coverage: share of keywords found in any of the 5 chunks.</p>
+        <div class="row"><span>MRR</span><div class="bar"><i style="width:66.44%"></i><u style="left:75%"></u><s style="left:90%"></s></div><b>0.664</b></div>
+        <div class="row"><span>nDCG</span><div class="bar"><i style="width:67.99%"></i><u style="left:75%"></u><s style="left:90%"></s></div><b>0.680</b></div>
+        <div class="row"><span>Keyword coverage</span><div class="bar"><i class="amb" style="width:88.9%"></i><u style="left:75%"></u><s style="left:90%"></s></div><b>88.9%</b></div>
+        <p class="note">MRR: 1 ÷ rank of the first chunk holding each keyword, averaged. Coverage: share of keywords found in any of the 25 chunks.</p>
       </div>
       <div class="panel">
         <h3>Answers, scored 1–5 by the LLM judge</h3>
         <p class="note">Grey line: 4.0 amber. Green line: 4.5 green.</p>
-        <div class="row"><span>Accuracy</span><div class="bar"><i style="width:71.4%"></i><u style="left:80%"></u><s style="left:90%"></s></div><b>3.57</b></div>
-        <div class="row"><span>Completeness</span><div class="bar"><i style="width:62.6%"></i><u style="left:80%"></u><s style="left:90%"></s></div><b>3.13</b></div>
-        <div class="row"><span>Relevance</span><div class="bar"><i style="width:77.8%"></i><u style="left:80%"></u><s style="left:90%"></s></div><b>3.89</b></div>
-        <p class="note">Completeness is the weakest score, which usually means the 5 chunks are missing part of the answer. That points back to chunk size and k.</p>
+        <div class="row"><span>Accuracy</span><div class="bar"><i class="amb" style="width:85.2%"></i><u style="left:80%"></u><s style="left:90%"></s></div><b>4.26</b></div>
+        <div class="row"><span>Completeness</span><div class="bar"><i style="width:77.2%"></i><u style="left:80%"></u><s style="left:90%"></s></div><b>3.86</b></div>
+        <div class="row"><span>Relevance</span><div class="bar"><i class="amb" style="width:86.8%"></i><u style="left:80%"></u><s style="left:90%"></s></div><b>4.34</b></div>
+        <p class="note">Completeness is the weakest answer score, which usually means some facts aren't in the retrieved chunks.</p>
       </div>
-      <div class="panel">
-        <h3>What you are tuning</h3>
-        <div class="row"><span>chunk_size</span><b style="grid-column:2/4;text-align:left">500 chars</b></div>
-        <div class="row"><span>chunk_overlap</span><b style="grid-column:2/4;text-align:left">200 chars</b></div>
-        <div class="row"><span>RETRIEVAL_K</span><b style="grid-column:2/4;text-align:left">5 chunks</b></div>
-        <div class="row"><span>Index size</span><b style="grid-column:2/4;text-align:left">2,321 vectors</b></div>
-        <p class="note">Settings come from <code>ingest.py</code> and <code>answer.py</code>. The vector count comes from <code>notebooks/vector_db</code> as it is on disk now.</p>
+      <div class="panel runs">
+        <h3>MRR by run: chunk size moved it, K barely did</h3>
+        <div class="row"><span>500 · k5</span><div class="bar"><i class="cob" style="width:57.62%"></i></div><b>0.576</b></div>
+        <div class="row"><span>1000 · k10</span><div class="bar"><i class="cob" style="width:61.27%"></i></div><b>0.613</b></div>
+        <div class="row"><span>1000 · k15</span><div class="bar"><i class="cob" style="width:61.38%"></i></div><b>0.614</b></div>
+        <div class="row"><span>1000 · k20</span><div class="bar"><i class="cob" style="width:61.5%"></i></div><b>0.615</b></div>
+        <div class="row"><span>1000 · k25</span><div class="bar"><i class="cob" style="width:61.56%"></i></div><b>0.616</b></div>
+        <div class="row"><span>1000 · k30</span><div class="bar"><i class="cob" style="width:61.58%"></i></div><b>0.616</b></div>
+        <div class="row"><span>2500 · k25</span><div class="bar"><i class="amb" style="width:66.44%"></i></div><b>0.664</b></div>
+        <p class="note">Runs 1 and 3 are left out because their numbers don't match the settings recorded for them. Full table in <code>results/evaluation_results.md</code>.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="band zone" id="pitfalls">
+<section class="band zone" id="changes">
   <div class="wrap">
-    <h2>Pitfalls found while mapping the code</h2>
-    <p>The first two will break a run. The rest can quietly give you wrong results.</p>
-    <ol class="pit">
-      <li><span class="sev">Breaks the index</span><strong>Notebooks 1 and 2 still use MiniLM on the same folder.</strong>
-        <p>Running <code>1_chunking.ipynb</code> deletes the OpenAI collection in <code>notebooks/vector_db</code> and rebuilds it with 384-dim vectors, and then the evaluator and chat app fail with a dimension mismatch. <code>2_retriver_llm.ipynb</code> already can't query the current index. Switch both to <code>OpenAIEmbeddings("text-embedding-3-large")</code>, or point them at a separate folder.</p></li>
-      <li><span class="sev">Crashes</span><strong>The eval.py command line can't load tests.</strong>
-        <p><code>run_cli_evaluation</code> calls <code>load_tests("tests.jsonl")</code>, but <code>load_tests()</code> takes no arguments, so <code>uv run eval.py 0</code> raises a <code>TypeError</code>. The Gradio dashboard isn't affected.</p></li>
-      <li><span class="sev">Wrong package risk</span><strong>pyproject.toml installs a PyPI package called <code>evaluation</code>.</strong>
-        <p>It has the same name as your local <code>notebooks/evaluation</code> package and is installed in <code>.venv</code>. Your code works only because Python finds the local folder first when you run from <code>notebooks/</code>. Run from the project root or a notebook kernel started elsewhere and <code>from evaluation import …</code> picks up the wrong package. It looks unintended, so <code>uv remove evaluation</code> is likely safe.</p></li>
-      <li><span class="sev">Drift</span><strong>The test set exists twice.</strong>
-        <p><code>notebooks/evaluation/tests.jsonl</code> is a byte-for-byte copy of <code>data/evaluation/rag_test_v2.jsonl</code>. The evaluator reads only the copy, so edits to the data folder won't reach it.</p></li>
-      <li class="lo"><span class="sev">Minor</span><strong>The system prompt names the wrong company.</strong>
-        <p><code>SYSTEM_PROMPT</code> says it represents "SupportIQ", but the corpus and questions are about LearnHub. The judge scores relevance, so naming LearnHub may help a little.</p></li>
-    </ol>
+    <h2>What the restructure fixed, and what's still open</h2>
+    <p>Every setting kept its value: models, chunk size, overlap, K, prompts and judge instructions. A side-by-side check against the old code produced identical chunks, metrics and judge requests.</p>
+    <div class="fix">
+      <div><b>Settings in one place</b><p>The vector store path and embedding model used to be defined separately in ingest and answer code, and they drifted apart. Now both come from <code>config.py</code>.</p></div>
+      <div><b>Notebooks can't break the index</b><p>Notebook 01 used to rebuild the production index with MiniLM. It now writes its own scratch index, and the app uses <code>storage/vector_db</code>.</p></div>
+      <div><b>Every run records its settings</b><p><code>ingest</code> writes a manifest, and each evaluation saves a JSON file with <code>index_matches_settings</code>, so a stale index like the one suspected in run 3 gets flagged.</p></div>
+      <div><b>The eval command line works</b><p><code>supportiq eval --test N</code> replaces the old eval.py command line, which crashed on <code>load_tests("tests.jsonl")</code>.</p></div>
+      <div><b>One copy of the test set</b><p>The duplicate <code>tests.jsonl</code> is gone. Evaluation reads <code>data/evaluation/rag_test_v2.jsonl</code> directly.</p></div>
+      <div><b>Imports work from anywhere</b><p>Code lives in the installed <code>supportiq</code> package, so it no longer depends on running from <code>notebooks/</code>. Unit tests cover the metrics, test set and chunking.</p></div>
+      <div class="open"><b>Open: prompt names the wrong company</b><p><code>SYSTEM_PROMPT</code> still says SupportIQ, while the documents are about LearnHub. Left as it was, since the restructure kept every setting unchanged.</p></div>
+      <div class="open"><b>Open: unused PyPI package</b><p><code>pyproject.toml</code> still installs the unrelated <code>evaluation</code> package. Nothing imports it now, so <code>uv remove evaluation</code> is safe.</p></div>
+    </div>
   </div>
 </section>
 
 <section class="band" id="tools">
   <div class="wrap">
     <h2>Generate these graphs from the code yourself</h2>
-    <p>The diagrams above are hand-drawn, so they go out of date as the code changes. These tools redraw parts of them for you, each from a different angle. I haven't run these commands in your project.</p>
+    <p>The repository docs carry Mermaid diagrams that GitHub draws, and these tools redraw the rest from the code. I haven't run these commands in your project.</p>
     <div class="tools">
       <div class="tool">
         <div class="what">Runtime pipeline · best overall</div>
         <h3>Arize Phoenix tracing</h3>
-        <p>Shows each real request as a tree: the question, the 5 retrieved chunks with scores, the prompt sent and the answer. Open-source, runs locally, and instruments LangChain automatically, so you can see which chunks a low-scoring evaluation question got.</p>
+        <p>Shows each real request as a tree: the question, the 25 retrieved chunks with scores, the prompt and the answer. It's open-source, runs locally and instruments LangChain automatically, so you can see what a low-scoring question retrieved.</p>
         <div class="cmd"><pre>uv add arize-phoenix openinference-instrumentation-langchain</pre><button type="button" data-copy>Copy</button></div>
       </div>
       <div class="tool">
         <div class="what">Class and package diagram</div>
         <h3>pyreverse (ships with pylint)</h3>
-        <p>Draws your modules and Pydantic models, such as <code>TestQuestion</code>, <code>RetrievalEval</code> and <code>AnswerEval</code>. Mermaid output needs no Graphviz and renders on GitHub.</p>
-        <div class="cmd"><pre>cd notebooks && uvx --from pylint pyreverse -o mmd -p supportiq implementation evaluation</pre><button type="button" data-copy>Copy</button></div>
+        <p>Draws the package and its Pydantic models (<code>TestQuestion</code>, <code>RetrievalEval</code>, <code>AnswerEval</code>). Mermaid output needs no Graphviz.</p>
+        <div class="cmd"><pre>uvx --from pylint pyreverse -o mmd -p supportiq src/supportiq</pre><button type="button" data-copy>Copy</button></div>
       </div>
       <div class="tool">
         <div class="what">Import graph</div>
         <h3>pydeps</h3>
-        <p>Redraws the "which file imports which" diagram as an SVG and catches new cross-imports as the project grows. Needs Graphviz.</p>
+        <p>Redraws the package layers as an SVG and shows any import that skips a layer. Needs Graphviz.</p>
         <div class="cmd"><pre>brew install graphviz
-cd notebooks && uvx pydeps evaluation --cluster -o deps.svg</pre><button type="button" data-copy>Copy</button></div>
+uvx pydeps src/supportiq --cluster -o deps.svg</pre><button type="button" data-copy>Copy</button></div>
       </div>
       <div class="tool">
         <div class="what">Function call graph</div>
         <h3>code2flow</h3>
-        <p>Follows calls between functions, for example evaluate_answer → answer_question → fetch_context. Good for a quick walkthrough of a small codebase like this one. Needs Graphviz.</p>
-        <div class="cmd"><pre>uvx code2flow notebooks/implementation notebooks/evaluation -o callgraph.svg</pre><button type="button" data-copy>Copy</button></div>
+        <p>Follows calls between functions, for example <code>run_answer_suite</code> → <code>evaluate_answer</code> → <code>answer_question</code> → <code>fetch_context</code>. Needs Graphviz.</p>
+        <div class="cmd"><pre>uvx code2flow src/supportiq -o callgraph.svg</pre><button type="button" data-copy>Copy</button></div>
       </div>
       <div class="tool">
         <div class="what">Embedding space</div>
-        <h3>t-SNE in 1_chunking.ipynb</h3>
-        <p>You already have this. Point it at the OpenAI index and colour points by <code>doc_type</code> to see whether courses, refunds and payments form separate clusters. Overlapping clusters explain retrieval misses across categories.</p>
-        <div class="cmd"><pre>embeddings = OpenAIEmbeddings(model="text-embedding-3-large")</pre><button type="button" data-copy>Copy</button></div>
+        <h3>t-SNE in notebook 01</h3>
+        <p>Plot the production index by reading <code>storage/vector_db</code> and colour points by <code>doc_type</code>. Overlapping folders explain retrieval misses across categories.</p>
+        <div class="cmd"><pre>from supportiq.rag.retriever import get_vectorstore</pre><button type="button" data-copy>Copy</button></div>
       </div>
       <div class="tool">
-        <div class="what">Living docs</div>
-        <h3>Mermaid in README.md</h3>
-        <p>GitHub renders <code>```mermaid</code> blocks as diagrams. Paste the pyreverse output, or a flowchart of the pipeline above, so the diagram lives next to the code and gets updated in the same pull request.</p>
-        <div class="cmd"><pre>flowchart LR
-  KB[data/learnhub] --> I[ingest.py] --> DB[(vector_db)]
-  Q[question] --> A[answer.py] --> DB</pre><button type="button" data-copy>Copy</button></div>
+        <div class="what">In the repository</div>
+        <h3>Mermaid docs</h3>
+        <p><code>docs/architecture.md</code> has the system, indexing, request, evaluation, module and data-model diagrams. <code>docs/evaluation.md</code> has the metric and experiment-loop diagrams. Update them in the same pull request as the code.</p>
+        <div class="cmd"><pre>docs/architecture.md
+docs/evaluation.md</pre><button type="button" data-copy>Copy</button></div>
       </div>
     </div>
-    <div class="pick"><p>Recommended setup: Phoenix to see what each request actually retrieved, plus a Mermaid diagram in the README for structure. Use pydeps or pyreverse only when the structure changes.</p></div>
   </div>
 </section>
 
 <footer class="band zone">
-  <div class="wrap">Drawn from <code>notebooks/</code> as of 17 December 2026. Counts were read from <code>data/learnhub</code>, <code>tests.jsonl</code> and <code>notebooks/vector_db</code>.</div>
+  <div class="wrap">Drawn from <code>src/supportiq</code> as of 17 December 2026. Counts were read from <code>data/learnhub</code>, <code>rag_test_v2.jsonl</code> and <code>storage/vector_db</code>. Scores are from <code>results/evaluation_results.md</code>.</div>
 </footer>
 
 <script>

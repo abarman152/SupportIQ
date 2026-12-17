@@ -1,9 +1,8 @@
+"""Gradio chat UI: ask questions and see the retrieved context beside the answer."""
+
 import gradio as gr
-from dotenv import load_dotenv
 
-from implementation.answer import answer_question
-
-load_dotenv(override=True)
+from supportiq.rag.answer import answer_question
 
 
 def format_context(context):

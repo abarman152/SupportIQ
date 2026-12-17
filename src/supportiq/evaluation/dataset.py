@@ -1,8 +1,11 @@
+"""The test question set used for evaluation."""
+
 import json
 from pathlib import Path
+
 from pydantic import BaseModel, Field
 
-TEST_FILE = str(Path(__file__).parent / "tests.jsonl")
+from supportiq import config
 
 
 class TestQuestion(BaseModel):
@@ -14,10 +17,10 @@ class TestQuestion(BaseModel):
     category: str = Field(description="Question category (e.g., direct_fact, spanning, temporal)")
 
 
-def load_tests() -> list[TestQuestion]:
+def load_tests(path: Path = config.TEST_SET_PATH) -> list[TestQuestion]:
     """Load test questions from JSONL file."""
     tests = []
-    with open(TEST_FILE, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8") as f:
         for line in f:
             data = json.loads(line.strip())
             tests.append(TestQuestion(**data))
