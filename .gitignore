@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets (keep .env-example committed)
+.env
+.env.*
+!.env-example
+
+# Generated vector store (rebuild with ingest.py)
+vector_db/
+
+# Notebook checkpoints and OS files
+.ipynb_checkpoints/
+.DS_Store
